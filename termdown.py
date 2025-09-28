@@ -38,6 +38,13 @@ INPUT_MINUS = 6
 INPUT_END = 7
 
 
+hms_format = True
+
+def format_time(x: float) -> str:
+    return str(timedelta(seconds=lap_time)) if hms_format else "{:.3f}".format(lap_time)
+
+
+
 def setup(stdscr):
     # curses
     curses.use_default_colors()
@@ -673,8 +680,8 @@ def stopwatch(
                         sync_start += (datetime.now() - pause_start)
                         pause_start = None
                     laps.append((datetime.now() - sync_start).total_seconds())
-                    sync_start = datetime.now()
-                    seconds_elapsed = 0
+                    #sync_start = datetime.now()
+                    #seconds_elapsed = 0
             if time:
                 seconds_elapsed = ceil((datetime.now() - sync_start).total_seconds())
             else:
@@ -699,13 +706,13 @@ def input_thread_body(stdscr, input_queue, quit_event, curses_lock):
             key = None
         if key in ("q", "Q"):
             input_queue.put(INPUT_EXIT)
-        elif key == " ":
+        elif key == "p":
             input_queue.put(INPUT_PAUSE)
         elif key in ("e", "E"):
             input_queue.put(INPUT_END)
         elif key in ("r", "R"):
             input_queue.put(INPUT_RESET)
-        elif key in ("l", "L"):
+        elif key in ("l", "L", " "):
             input_queue.put(INPUT_LAP)
         elif key == "+":
             input_queue.put(INPUT_PLUS)
@@ -801,33 +808,44 @@ def main(**kwargs):
     else:
         seconds_elapsed, laps = curses.wrapper(stopwatch, **kwargs)
 
+        hms_format = True
+        total_mode = True
+
+        def format_time(x: float) -> str:
+            return str(timedelta(seconds=lap_time)) if hms_format else "{:.3f}".format(lap_time)
+
+
         for lap_index, lap_time in enumerate(laps):
-            stderr.write("{:.3f}\t{}\tlap {}\n".format(
-                lap_time,
+            stderr.write("{}\t{}\tlap {}\n".format(
+                format_time(lap_time),
                 format_seconds(int(lap_time)),
                 lap_index + 1,
             ))
 
         if laps:
-            stderr.write("{:.3f}\t{}\tlap {}\n".format(
-                seconds_elapsed,
-                format_seconds(int(seconds_elapsed)),
-                len(laps) + 1,
-            ))
-            laps.append(seconds_elapsed)
-            total_seconds = sum(laps)
-            average_seconds = total_seconds / len(laps)
-            stderr.write("{:.3f}\t{}\tlap avg\n".format(
-                average_seconds,
-                format_seconds(int(average_seconds)),
-            ))
-            stderr.write("{:.3f}\t{}\ttotal\n".format(
-                total_seconds,
+            if not total_mode:
+                stderr.write("{}\t{}\tlap {}\n".format(
+                    format_time(seconds_elapsed),
+                    format_seconds(int(seconds_elapsed)),
+                    len(laps) + 1,
+                ))
+                laps.append(seconds_elapsed)
+                total_seconds = sum(laps)
+            else:
+                total_seconds = seconds_elapsed
+            if not total_mode:
+                average_seconds = total_seconds / len(laps)
+                stderr.write("{}\t{}\tlap avg\n".format(
+                    format_time(average_seconds),
+                    format_seconds(int(average_seconds)),
+                ))
+            stderr.write("{}\t{}\ttotal\n".format(
+                format_time(total_seconds),
                 format_seconds(int(total_seconds)),
             ))
         else:
-            stderr.write("{:.3f}\t{}\ttotal\n".format(
-                seconds_elapsed,
+            stderr.write("{}\t{}\ttotal\n".format(
+                format_time(seconds_elapsed),
                 format_seconds(int(seconds_elapsed)),
             ))
         stderr.flush()
